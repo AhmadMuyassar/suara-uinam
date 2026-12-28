@@ -13,7 +13,7 @@ const http = require("http");
 const crypto = require("crypto");
 const { WebSocketServer } = require("ws");
 
-const PORT = Number(process.env.WS_PORT || 3001);
+const PORT = Number(process.env.PORT || process.env.WS_PORT || 3001);
 
 const server = http.createServer((req, res) => {
   if (req.url === "/health") {

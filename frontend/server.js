@@ -10,7 +10,7 @@ const express = require("express");
 const path = require("path");
 
 const app = express();
-const PORT = Number(process.env.FRONTEND_PORT || 3000);
+const PORT = Number(process.env.PORT || process.env.FRONTEND_PORT || 3000);
 const BACKEND_API_URL = (process.env.BACKEND_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 const WS_PUBLIC_URL = process.env.WS_PUBLIC_URL || "ws://localhost:3001";
 
