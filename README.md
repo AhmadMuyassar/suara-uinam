@@ -10,21 +10,8 @@ Platform web terintegrasi untuk civitas academica **Universitas Islam Negeri Ala
 
 Dosen Pengampu: **Muhammad Rezky, S.Pd., M.Kom**
 
-## Cara Menjalankan di Lokal (VS Code + Laragon/MySQL)
-
-1. **Salin konfigurasi environment**:
-   ```bash
-   cp .env.example .env
-   ```
-   Sesuaikan `DB_USER`, `DB_PASSWORD`, `DB_NAME=suara_uinam`, dan ganti `SECRET_TOKEN`.
-
-2. **Import database MySQL**:
-   Nyalakan MySQL di Laragon/XAMPP, lalu import `database/schema_mysql.sql` ke phpMyAdmin atau jalankan:
-   ```bash
-   mysql -u root < database/schema_mysql.sql
-   ```
-
-3. **Jalankan Backend FastAPI (Port 8000)**:
+## Cara Menjalankan 
+1. **Jalankan Backend FastAPI (Port 8000)**:
    ```bash
    cd backend
    python -m venv .venv
@@ -35,14 +22,14 @@ Dosen Pengampu: **Muhammad Rezky, S.Pd., M.Kom**
    ```
    Swagger UI: `http://localhost:8000/docs`
 
-4. **Jalankan WebSocket Server (Port 3001)**:
+2. **Jalankan WebSocket Server (Port 3001)**:
    ```bash
    cd websocket-server
    npm install
    node server.js
    ```
 
-5. **Jalankan Frontend Server SSR & CSR (Port 3000)**:
+3. **Jalankan Frontend Server SSR & CSR (Port 3000)**:
    ```bash
    cd frontend
    npm install
