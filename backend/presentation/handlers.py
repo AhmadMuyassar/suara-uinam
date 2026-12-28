@@ -47,6 +47,7 @@ def map_report(r: Report) -> ReportResponse:
         building_name=r.facility.building.name if (r.facility and r.facility.building) else None,
         reporter_name=r.reporter_name,
         reporter_nim=r.reporter_nim,
+        evidence_image=r.evidence_image,
         created_at=r.created_at,
         updated_at=r.updated_at,
         latest_evaluation=latest,

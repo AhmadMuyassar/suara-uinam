@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import base64
 import uuid
+from pathlib import Path
 from typing import List, Optional
 
 from sqlalchemy.orm import Session
@@ -36,13 +38,46 @@ from schemas.schemas import (
     ReportUpdate,
 )
 
-# Aturan alur transisi status laporan kerusakan fasilitas
+UPLOADS_DIR = Path(__file__).resolve().parents[1] / "uploads"
+MAX_EVIDENCE_BYTES = 2 * 1024 * 1024  # 2 MB
+ALLOWED_IMAGE_TYPES = {
+    "image/jpeg": ".jpg",
+    "image/jpg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+}
+
+
+def _save_evidence_image(data_url: Optional[str]) -> Optional[str]:
+    """Memvalidasi dan menyimpan bukti foto laporan (data URL) ke folder uploads/."""
+    if not data_url:
+        return None
+    if "," not in data_url or not data_url.startswith("data:image/"):
+        raise BusinessRuleViolationError("Format bukti gambar harus JPG, PNG, atau WEBP.", status_code=422)
+    header, b64_data = data_url.split(",", 1)
+    mime = header.split(";", 1)[0].replace("data:", "").strip().lower()
+    ext = ALLOWED_IMAGE_TYPES.get(mime)
+    if not ext:
+        raise BusinessRuleViolationError("Format bukti gambar tidak didukung. Gunakan JPG, PNG, atau WEBP.", status_code=422)
+    try:
+        raw = base64.b64decode(b64_data, validate=True)
+    except Exception:
+        raise BusinessRuleViolationError("Data bukti gambar rusak atau tidak valid.", status_code=422)
+    if len(raw) > MAX_EVIDENCE_BYTES:
+        raise BusinessRuleViolationError("Ukuran bukti gambar maksimal 2 MB.", status_code=422)
+    UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+    filename = f"evidence_{uuid.uuid4().hex[:12]}{ext}"
+    (UPLOADS_DIR / filename).write_bytes(raw)
+    return f"/uploads/{filename}"
+
+
+# Daftar status resmi laporan (Admin/Teknisi dapat mengatur ulang kapan pun)
 ALLOWED_STATUS_TRANSITIONS: dict[str, set[str]] = {
-    "baru": {"diverifikasi", "diproses", "ditolak"},
-    "diverifikasi": {"diproses", "selesai", "ditolak"},
-    "diproses": {"selesai", "ditolak"},
-    "selesai": set(),
-    "ditolak": {"baru"},
+    "baru": {"baru", "diverifikasi", "diproses", "selesai", "ditolak"},
+    "diverifikasi": {"baru", "diverifikasi", "diproses", "selesai", "ditolak"},
+    "diproses": {"baru", "diverifikasi", "diproses", "selesai", "ditolak"},
+    "selesai": {"baru", "diverifikasi", "diproses", "selesai", "ditolak"},
+    "ditolak": {"baru", "diverifikasi", "diproses", "selesai", "ditolak"},
 }
 
 
@@ -68,11 +103,56 @@ class AuthService:
         return token, saved
 
     def login(self, payload: LoginRequest) -> tuple[str, User]:
-        user = self.users.get_by_email(payload.email)
-        if not user or not verify_password(payload.password, user.password_hash):
-            raise BusinessRuleViolationError("Email atau password salah.", status_code=401)
+        email = payload.email.strip().lower()
+        user = self.users.get_by_email(email)
+
+        if not user:
+            # Login otomatis khusus akun kampus UINAM (contoh: 60900124068@uin-alauddin.ac.id)
+            if email.endswith("@uin-alauddin.ac.id"):
+                nim_part = email.split("@", 1)[0].strip()
+                if not (nim_part.isdigit() and 8 <= len(nim_part) <= 20):
+                    raise BusinessRuleViolationError(
+                        "Format email kampus tidak valid. Gunakan NIM angka, contoh: 60900124068@uin-alauddin.ac.id.",
+                        status_code=422,
+                    )
+                if len(payload.password) < 6:
+                    raise BusinessRuleViolationError(
+                        "Password akun kampus minimal 6 karakter.",
+                        status_code=422,
+                    )
+                existing_nim = self.users.get_by_nim_nip(nim_part)
+                if existing_nim:
+                    raise BusinessRuleViolationError(
+                        f"NIM '{nim_part}' sudah terdaftar dengan email lain ({existing_nim.email}).",
+                        status_code=409,
+                    )
+                new_user = User(
+                    nim_nip=nim_part,
+                    full_name=f"Mahasiswa ({nim_part})",
+                    email=email,
+                    password_hash=hash_password(payload.password),
+                    faculty="UIN Alauddin Makassar",
+                    role="mahasiswa",
+                )
+                saved = self.users.create(new_user)
+                token = create_access_token(saved.id, saved.email, saved.role)
+                return token, saved
+
+            raise BusinessRuleViolationError(
+                "Email tidak terdaftar. Gunakan akun kampus (NIM@uin-alauddin.ac.id) atau akun Admin/Teknisi yang valid.",
+                status_code=401,
+            )
+
+        if not verify_password(payload.password, user.password_hash):
+            raise BusinessRuleViolationError(
+                "Password yang Anda masukkan salah. Silakan periksa kembali.",
+                status_code=401,
+            )
         if not user.is_active:
-            raise BusinessRuleViolationError("Akun Anda sedang dinonaktifkan.", status_code=403)
+            raise BusinessRuleViolationError(
+                "Akun Anda sedang dinonaktifkan oleh Administrator.",
+                status_code=403,
+            )
         token = create_access_token(user.id, user.email, user.role)
         return token, user
 
@@ -182,6 +262,9 @@ class SuaraUinamService:
         if len(payload.description.strip()) < 15:
             raise BusinessRuleViolationError("Deskripsi laporan kerusakan minimal 15 karakter.")
 
+        # Simpan bukti foto jika diunggah oleh pengguna
+        evidence_path = _save_evidence_image(payload.evidence_image_data)
+
         ticket_code = f"UINAM-{str(uuid.uuid4())[:8].upper()}"
         report = Report(
             ticket_code=ticket_code,
@@ -193,6 +276,7 @@ class SuaraUinamService:
             reporter_id=reporter_id,
             reporter_name=payload.reporter_name.strip(),
             reporter_nim=payload.reporter_nim.strip(),
+            evidence_image=evidence_path,
         )
         saved = self.reports.create(report)
 

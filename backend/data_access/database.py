@@ -51,6 +51,17 @@ def check_database_connection() -> bool:
 
 
 def init_db() -> None:
-    """Membuat tabel ORM jika belum ada (komplementer terhadap Alembic migration)."""
+    """Membuat tabel ORM jika belum ada dan memastikan kolom tambahan tersedia."""
     from models import models  # noqa: F401
     Base.metadata.create_all(bind=engine)
+    # Migrasi ringan aman jika tabel reports sudah ada sebelum kolom evidence_image ditambahkan
+    try:
+        from sqlalchemy import inspect
+        insp = inspect(engine)
+        if "reports" in insp.get_table_names():
+            cols = [c["name"] for c in insp.get_columns("reports")]
+            if "evidence_image" not in cols:
+                with engine.begin() as conn:
+                    conn.execute(text("ALTER TABLE reports ADD COLUMN evidence_image VARCHAR(255) NULL"))
+    except Exception:
+        pass

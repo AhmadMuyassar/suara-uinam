@@ -7,7 +7,13 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
-from api.auth import create_ws_ticket, get_current_user_optional, require_admin, require_user
+from api.auth import (
+    create_ws_ticket,
+    get_current_user_optional,
+    require_admin,
+    require_staff,
+    require_user,
+)
 from api.config import settings
 from business_logic.service import AuthService, SuaraUinamService
 from data_access.database import check_database_connection, get_db
@@ -131,17 +137,30 @@ def get_facility(facility_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/api/v1/facilities", response_model=FacilityResponse, status_code=status.HTTP_201_CREATED, tags=["Fasilitas"])
-def create_facility(payload: FacilityCreate, db: Session = Depends(get_db)):
+def create_facility(
+    payload: FacilityCreate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
     return map_facility(SuaraUinamService(db).create_facility(payload))
 
 
 @router.put("/api/v1/facilities/{facility_id}", response_model=FacilityResponse, tags=["Fasilitas"])
-def update_facility(facility_id: int, payload: FacilityUpdate, db: Session = Depends(get_db)):
+def update_facility(
+    facility_id: int,
+    payload: FacilityUpdate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
     return map_facility(SuaraUinamService(db).update_facility(facility_id, payload))
 
 
 @router.delete("/api/v1/facilities/{facility_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["Fasilitas"])
-def delete_facility(facility_id: int, db: Session = Depends(get_db)):
+def delete_facility(
+    facility_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
     SuaraUinamService(db).delete_facility(facility_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -155,8 +174,11 @@ def list_reports(
     severity: Optional[str] = Query(default=None),
     limit: int = Query(default=100, ge=1, le=200),
     db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
 ):
     rows = SuaraUinamService(db).list_reports(status=status_filter, severity=severity, limit=limit)
+    if current_user and current_user.role == "mahasiswa":
+        rows = [r for r in rows if r.reporter_id == current_user.id or r.reporter_nim == current_user.nim_nip]
     return [map_report(r) for r in rows]
 
 
@@ -169,22 +191,31 @@ def get_report(report_id: int, db: Session = Depends(get_db)):
 def create_report(
     payload: ReportCreate,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(require_user),
 ):
     report = SuaraUinamService(db).create_report(
         payload,
-        reporter_id=current_user.id if current_user else None,
+        reporter_id=current_user.id,
     )
     return map_report(report)
 
 
 @router.patch("/api/v1/reports/{report_id}", response_model=ReportResponse, tags=["Laporan"])
-def update_report(report_id: int, payload: ReportUpdate, db: Session = Depends(get_db)):
+def update_report(
+    report_id: int,
+    payload: ReportUpdate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_staff),
+):
     return map_report(SuaraUinamService(db).update_report(report_id, payload))
 
 
 @router.delete("/api/v1/reports/{report_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["Laporan"])
-def delete_report(report_id: int, db: Session = Depends(get_db)):
+def delete_report(
+    report_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
     SuaraUinamService(db).delete_report(report_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -201,6 +232,7 @@ def evaluate_report(
     report_id: int,
     payload: EvaluateRequest = EvaluateRequest(),
     db: Session = Depends(get_db),
+    _: User = Depends(require_staff),
 ):
     ev = SuaraUinamService(db).evaluate_report(
         report_id=report_id,
@@ -214,5 +246,8 @@ def evaluate_report(
 # AUDIT LOG & METRICS
 # =========================
 @router.get("/api/v1/audit-logs", response_model=AuditSummaryResponse, tags=["Audit Log"])
-def get_audit_logs(db: Session = Depends(get_db)):
+def get_audit_logs(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
     return SuaraUinamService(db).get_audit_summary()

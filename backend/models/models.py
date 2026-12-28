@@ -88,6 +88,7 @@ class Report(Base):
     reporter_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     reporter_name = Column(String(120), nullable=False)
     reporter_nim = Column(String(20), nullable=False)
+    evidence_image = Column(String(255), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 

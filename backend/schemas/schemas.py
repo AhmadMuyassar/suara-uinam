@@ -128,6 +128,7 @@ class ReportCreate(BaseModel):
     facility_id: int = Field(..., gt=0)
     reporter_name: str = Field(..., min_length=3, max_length=120)
     reporter_nim: str = Field(..., min_length=8, max_length=20, pattern=r"^[0-9]+$")
+    evidence_image_data: Optional[str] = Field(default=None)
 
 
 class ReportUpdate(BaseModel):
@@ -168,6 +169,7 @@ class ReportResponse(BaseModel):
     building_name: Optional[str] = None
     reporter_name: str
     reporter_nim: str
+    evidence_image: Optional[str] = None
     created_at: datetime
     updated_at: datetime
     latest_evaluation: Optional[AIEvaluationResponse] = None

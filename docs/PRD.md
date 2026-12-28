@@ -25,14 +25,15 @@ Pelaporan kerusakan fasilitas kampus (AC, proyektor, jaringan WiFi, laboratorium
 - **Admin**: Mengelola data master gedung/fasilitas dan memantau *audit log*.
 
 ## 5. Functional Requirements
-- FR-01: Autentikasi pengguna (register, login, profil `/me`, PBKDF2 hashing, HMAC token).
-- FR-02: CRUD data fasilitas dan gedung kampus pada database MySQL.
-- FR-03: Pengajuan laporan kerusakan dengan validasi Pydantic dan kode tiket UUID.
-- FR-04: Evaluasi prioritas otomatis (Grade A–D, `similarity_score` 0.0–1.0, `notes`) menggunakan `IAIEvaluator`.
-- FR-05: Mekanisme Retry (exponential backoff, maks 3x) dan Fallback lokal dengan structured JSON logging.
-- FR-06: Audit Log dual-layer: `MemoryLogTracker` (`namedtuple`, `Counter`, `defaultdict(list)`, `set`) + tabel `audit_logs` MySQL.
-- FR-07: Komunikasi real-time WebSocket (jumlah pengguna online, pesan ber-timestamp, server push tiap 5 detik).
-- FR-08: Penyajian data fasilitas melalui dua strategi rendering: `/csr` dan `/ssr`.
+- FR-01: Autentikasi & RBAC ketat (`403 Forbidden`): Mahasiswa login langsung menggunakan email kampus **`NIM@uin-alauddin.ac.id`** (tanpa form daftar manual), sedangkan Teknisi dan Administrator Sarpras menggunakan akun petugas resmi.
+- FR-02: CRUD data fasilitas dan gedung kampus pada database MySQL (khusus Administrator).
+- FR-03: Pengajuan laporan kerusakan oleh Pengguna (Mahasiswa) dengan validasi Pydantic, kode tiket UUID, serta **upload bukti foto** (`JPG`/`PNG`/`WEBP`, maks. 2 MB) yang disimpan di `backend/uploads/` (`evidence_image`).
+- FR-04: Tampilan Admin/Teknisi fokus verifikasi (tanpa form kirim laporan), dilengkapi pratinjau bukti foto ukuran penuh dan perubahan status laporan fleksibel (`baru`, `diverifikasi`, `diproses`, `selesai`, `ditolak`) kapan pun.
+- FR-05: Evaluasi prioritas otomatis (Grade A–D, `similarity_score` 0.0–1.0, `notes`) menggunakan `IAIEvaluator`.
+- FR-06: Mekanisme Retry (exponential backoff, maks 3x) dan Fallback lokal dengan structured JSON logging.
+- FR-07: Audit Log dual-layer: `MemoryLogTracker` (`namedtuple`, `Counter`, `defaultdict(list)`, `set`) + tabel `audit_logs` MySQL (khusus Administrator).
+- FR-08: Komunikasi real-time WebSocket (jumlah pengguna online, pesan ber-timestamp, server push tiap 5 detik).
+- FR-09: Penyajian data fasilitas melalui dua strategi rendering terpisah dari navigasi utama khusus pengujian Lighthouse: `/csr` dan `/ssr`.
 
 ## 6. Non-Functional Requirements
 - NFR-01: Keamanan (validasi backend, parameterized query via SQLAlchemy ORM, CORS, secret via `.env`).

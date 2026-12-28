@@ -570,17 +570,29 @@ tr:hover td { background: #f9f6ee; }
 .pill-rusak_berat, .pill-darurat, .pill-ditolak { background: var(--danger-bg); color: var(--danger); }
 .pill-rendah { background: var(--green-tint); color: var(--green-primary); }
 
-/* ============ ALERTS ============ */
+/* ============ ALERTS & FLOATING TOAST ============ */
 .alert {
   padding: 12px 16px;
   border-radius: 12px;
   font-size: 0.9rem;
+  font-weight: 600;
   margin-bottom: 18px;
   border: 1px solid transparent;
 }
 .alert-info { background: var(--info-bg); color: var(--info); border-color: #b2ddff; }
 .alert-success { background: var(--ok-bg); color: var(--ok); border-color: #abefc6; }
 .alert-error { background: var(--danger-bg); color: var(--danger); border-color: #fecdca; }
+
+#global-alert {
+  position: fixed;
+  top: 86px;
+  right: 22px;
+  z-index: 250;
+  max-width: 440px;
+  width: calc(100% - 44px);
+  box-shadow: 0 14px 32px rgba(9, 59, 36, 0.18);
+  margin: 0;
+}
 
 /* ============ BANNER DARK GREEN (WORKSHOPS STYLE) ============ */
 .feature-banner {
@@ -618,20 +630,17 @@ tr:hover td { background: #f9f6ee; }
 /* ============ CAMPUS SKYLINE & FOOTER ============ */
 .skyline-wrap {
   width: 100%;
-  margin-top: 40px;
+  margin-top: 32px;
   line-height: 0;
-  overflow: hidden;
   pointer-events: none;
 }
 
 .skyline-img {
   width: 100%;
-  max-height: 190px;
-  object-fit: cover;
-  object-position: bottom center;
+  height: auto;
   display: block;
-  opacity: 0.28; /* Dikurangi kapasitas/opasitasnya agar redup & elegan di atas footer */
-  filter: saturate(0.75) contrast(0.95);
+  opacity: 0.30; /* Opasitas redup, tampil penuh 100% tanpa terpotong di atas footer */
+  filter: saturate(0.8) contrast(0.95);
 }
 
 .site-footer {

@@ -21,24 +21,24 @@ def run_seed() -> None:
         # Users
         demo_users = [
             {
-                "nim_nip": "60900124068",
-                "full_name": "Ahmad Muyassar Sur'an",
+                "nim_nip": "198501012010",
+                "full_name": "Administrator Sarpras",
                 "email": "admin@suarauinam.ac.id",
                 "password": "admin123",
                 "role": "admin",
-                "faculty": "Sains dan Teknologi",
+                "faculty": "Biro Sarana & Prasarana",
             },
             {
-                "nim_nip": "60900124055",
-                "full_name": "Achmad Farel Nurfajri",
+                "nim_nip": "199002022015",
+                "full_name": "Teknisi Sarpras",
                 "email": "teknisi@suarauinam.ac.id",
                 "password": "teknisi123",
                 "role": "teknisi",
-                "faculty": "Sains dan Teknologi",
+                "faculty": "Biro Sarana & Prasarana",
             },
             {
                 "nim_nip": "60900124099",
-                "full_name": "Nurul Hidayah",
+                "full_name": "Mahasiswa UINAM",
                 "email": "mahasiswa@suarauinam.ac.id",
                 "password": "mahasiswa123",
                 "role": "mahasiswa",
@@ -46,7 +46,8 @@ def run_seed() -> None:
             },
         ]
         for u in demo_users:
-            if not db.query(User).filter(User.email == u["email"]).first():
+            existing = db.query(User).filter(User.email == u["email"]).first()
+            if not existing:
                 db.add(
                     User(
                         nim_nip=u["nim_nip"],
@@ -57,6 +58,9 @@ def run_seed() -> None:
                         faculty=u["faculty"],
                     )
                 )
+            elif u["role"] in ("admin", "teknisi"):
+                existing.full_name = u["full_name"]
+                existing.faculty = u["faculty"]
         db.commit()
 
         # Buildings

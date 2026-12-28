@@ -9,8 +9,10 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 
+from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from api.config import settings
 from business_logic.exceptions import DomainError
@@ -100,3 +102,8 @@ def root():
 
 
 app.include_router(router)
+
+# Sajikan bukti foto laporan dari folder uploads/
+UPLOADS_DIR = Path(__file__).resolve().parent / "uploads"
+UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")

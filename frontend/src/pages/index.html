@@ -24,12 +24,10 @@
         <a href="#alur">Alur Sistem</a>
         <a href="#workspace">Laporan &amp; Fasilitas</a>
         <a href="#realtime">Live Monitor</a>
-        <a href="/csr">CSR</a>
-        <a href="/ssr">SSR</a>
       </nav>
       <div class="nav-actions">
         <span id="user-badge" class="badge badge-green" style="display:none;"></span>
-        <button id="btn-open-auth" class="btn btn-outline btn-sm">Masuk</button>
+        <button id="btn-open-auth" class="btn btn-green btn-sm">Masuk</button>
         <button id="btn-logout" class="btn btn-danger btn-sm" style="display:none;">Keluar</button>
       </div>
     </div>
@@ -47,9 +45,8 @@
           <strong>AI Evaluator</strong>, pembaruan status <strong>Real-Time WebSocket</strong>, dan basis data <strong>MySQL</strong>.
         </p>
         <div class="hero-cta">
-          <a href="#workspace" class="btn btn-gold">Buat Laporan Sekarang &rarr;</a>
-          <a href="/ssr" class="btn btn-green">Lihat Halaman SSR</a>
-          <a href="/csr" class="btn btn-outline">Bandingkan CSR</a>
+          <button id="btn-hero-login" class="btn btn-gold">Masuk untuk Melapor &rarr;</button>
+          <a href="#alur" class="btn btn-outline">Pelajari Alur Sistem</a>
         </div>
       </div>
 
@@ -150,19 +147,34 @@
         <h2>Manajemen Laporan, Fasilitas &amp; Audit Log</h2>
       </div>
 
+      <!-- GATE SEBELUM LOGIN -->
+      <div id="auth-gate" class="card" style="text-align:center; padding:42px 24px;">
+        <img src="/images/logo-uinam.png" alt="Logo UINAM" style="width:68px; height:68px; object-fit:contain; margin:0 auto 12px; display:block;" />
+        <h3 style="margin-bottom:8px;">Silakan Masuk Terlebih Dahulu</h3>
+        <p class="lead" style="margin:0 auto 20px;">
+          Untuk menjaga keamanan data dan memisahkan hak akses <strong>Pengguna (Mahasiswa)</strong>,
+          <strong>Teknisi</strong>, dan <strong>Administrator</strong>, fitur pelaporan serta
+          manajemen fasilitas hanya tersedia setelah Anda login.
+        </p>
+        <button id="btn-gate-login" class="btn btn-gold">Masuk ke Ruang Kerja</button>
+      </div>
+
+      <div id="workspace-protected" style="display:none;">
+      <div id="role-info-bar" class="alert alert-info" style="margin-bottom:18px;"></div>
+
       <div class="tabs">
-        <button class="tab-btn active" data-tab="reports">Laporan &amp; AI Evaluator</button>
-        <button class="tab-btn" data-tab="facilities">CRUD Fasilitas</button>
-        <button class="tab-btn" data-tab="audit">Audit Log (Materi 1)</button>
+        <button class="tab-btn active" data-tab="reports" id="tab-btn-reports">Laporan &amp; AI Evaluator</button>
+        <button class="tab-btn" data-tab="facilities" id="tab-btn-facilities" style="display:none;">CRUD Fasilitas (Admin)</button>
+        <button class="tab-btn" data-tab="audit" id="tab-btn-audit" style="display:none;">Audit Log (Admin)</button>
       </div>
 
       <!-- TAB 1: REPORTS & AI -->
       <div id="tab-reports" class="tab-panel active">
-        <div class="split-2">
-          <div class="card">
+        <div class="split-2" id="reports-layout">
+          <div class="card" id="report-form-card">
             <div class="card-head">
               <h3>Kirim Laporan Kerusakan</h3>
-              <span class="badge badge-gold">POST /api/v1/reports</span>
+              <span class="badge badge-gold">Formulir Pelapor</span>
             </div>
             <form id="report-form">
               <div class="form-group">
@@ -176,7 +188,7 @@
               <div class="form-grid">
                 <div class="form-group">
                   <label for="rep-name">Nama Pelapor</label>
-                  <input id="rep-name" type="text" placeholder="Ahmad Muyassar" required minlength="3" />
+                  <input id="rep-name" type="text" placeholder="Nama lengkap" required minlength="3" />
                 </div>
                 <div class="form-group">
                   <label for="rep-nim">NIM / NIP (Angka)</label>
@@ -196,14 +208,21 @@
                 <label for="rep-desc">Deskripsi Kerusakan (min. 15 karakter)</label>
                 <textarea id="rep-desc" placeholder="Jelaskan kondisi kerusakan secara singkat dan jelas..." required minlength="15"></textarea>
               </div>
-              <button type="submit" class="btn btn-gold" style="width:100%;">Kirim Laporan &amp; Jalankan AI Evaluator</button>
+              <div class="form-group">
+                <label for="rep-image">Bukti Foto Kerusakan (JPG/PNG/WEBP, maks. 2 MB)</label>
+                <input id="rep-image" type="file" accept="image/jpeg,image/png,image/webp" />
+                <div id="rep-image-preview-wrap" style="display:none; margin-top:8px;">
+                  <img id="rep-image-preview" alt="Pratinjau bukti foto" style="max-height:140px; border-radius:10px; border:1px solid #dfd8c8; display:block;" />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-gold" style="width:100%;">Kirim Laporan &amp; Analisis Prioritas</button>
             </form>
           </div>
 
           <div class="card">
             <div class="card-head">
-              <h3>Daftar Laporan &amp; Hasil AI</h3>
-              <select id="ai-provider-select" aria-label="Pilih Provider AI" style="padding:6px 10px; font-size:0.8rem;">
+              <h3>Daftar Laporan &amp; Validasi</h3>
+              <select id="ai-provider-select" aria-label="Pilih Evaluator" style="padding:6px 10px; font-size:0.8rem;">
                 <option value="mock">MockAIEvaluator</option>
                 <option value="rule_based">RuleBasedAIEvaluator</option>
               </select>
@@ -214,14 +233,15 @@
                   <tr>
                     <th>Tiket</th>
                     <th>Laporan &amp; Lokasi</th>
+                    <th>Bukti</th>
                     <th>Level</th>
                     <th>Status</th>
                     <th>AI Grade</th>
-                    <th>Aksi</th>
+                    <th>Verifikasi &amp; Aksi</th>
                   </tr>
                 </thead>
                 <tbody id="reports-tbody">
-                  <tr><td colspan="6" class="empty-cell">Memuat laporan...</td></tr>
+                  <tr><td colspan="7" class="empty-cell">Memuat laporan...</td></tr>
                 </tbody>
               </table>
             </div>
@@ -313,10 +333,10 @@
       <!-- TAB 3: AUDIT LOG -->
       <div id="tab-audit" class="tab-panel">
         <div class="kpi-grid" style="margin-bottom:20px;">
-          <div class="kpi-card"><span class="kpi-label">Total Request (MemoryLogTracker)</span><strong class="kpi-val" id="audit-total">0</strong></div>
-          <div class="kpi-card"><span class="kpi-label">Alamat IP Unik (set)</span><strong class="kpi-val" id="audit-ips">0</strong></div>
-          <div class="kpi-card gold"><span class="kpi-label">Status 200 OK (Counter)</span><strong class="kpi-val" id="audit-200">0</strong></div>
-          <div class="kpi-card danger"><span class="kpi-label">Status 404 / 422</span><strong class="kpi-val" id="audit-404">0</strong></div>
+          <div class="kpi-card"><span class="kpi-label">Total Request Tercatat</span><strong class="kpi-val" id="audit-total">0</strong></div>
+          <div class="kpi-card"><span class="kpi-label">Alamat IP Unik</span><strong class="kpi-val" id="audit-ips">0</strong></div>
+          <div class="kpi-card gold"><span class="kpi-label">Respons Berhasil (200)</span><strong class="kpi-val" id="audit-200">0</strong></div>
+          <div class="kpi-card danger"><span class="kpi-label">Respons Gagal (404 / 422)</span><strong class="kpi-val" id="audit-404">0</strong></div>
         </div>
         <div class="card">
           <div class="card-head">
@@ -341,6 +361,7 @@
           </div>
         </div>
       </div>
+      </div> <!-- end #workspace-protected -->
     </div>
   </section>
 
@@ -349,7 +370,7 @@
     <div class="container">
       <div class="feature-banner">
         <div>
-          <span class="eyebrow" style="background:rgba(255,255,255,0.16); color:#f2b705;">Materi 9 &bull; WebSocket Real-Time</span>
+          <span class="eyebrow" style="background:rgba(255,255,255,0.16); color:#f2b705;">Pemantauan Real-Time</span>
           <h2>Pemantauan Langsung &amp; Server Push 5 Detik</h2>
           <p>
             Buka dua tab browser secara bersamaan untuk melihat jumlah pengguna online bertambah/berkurang
@@ -398,10 +419,10 @@
       <div>
         <h4>Tautan Penting</h4>
         <ul class="footer-links">
-          <li><a href="#workspace">Laporan &amp; CRUD Fasilitas</a></li>
-          <li><a href="/csr">Halaman CSR (/csr)</a></li>
-          <li><a href="/ssr">Halaman SSR (/ssr)</a></li>
-          <li><a href="http://localhost:8000/docs" target="_blank" rel="noopener">Swagger UI (/docs)</a></li>
+          <li><a href="#ringkasan">Dashboard Statistik</a></li>
+          <li><a href="#alur">Alur Penanganan</a></li>
+          <li><a href="#workspace">Laporan &amp; Fasilitas</a></li>
+          <li><a href="#realtime">Live Monitor WebSocket</a></li>
         </ul>
       </div>
       <div>
@@ -417,27 +438,36 @@
     </div>
   </footer>
 
-  <!-- LOGIN MODAL -->
+  <!-- LOGIN MODAL (AKUN KAMPUS / ADMIN / TEKNISI) -->
   <div id="auth-modal" class="modal-backdrop">
     <div class="modal-box">
       <div class="card-head">
-        <h3>Masuk Akun SUARA UINAM</h3>
-        <button id="btn-close-auth" class="btn btn-sm btn-outline">&times;</button>
+        <h3>Masuk SUARA UINAM</h3>
+        <button type="button" id="btn-close-auth" class="btn btn-sm btn-outline">&times;</button>
       </div>
-      <p class="muted-sm" style="color:#5a6b62; margin-bottom:14px;">
-        Demo: <code>admin@suarauinam.ac.id</code> / <code>admin123</code>
-      </p>
-      <form id="login-form">
+      <div id="auth-alert" class="alert" style="display:none; margin-bottom:14px;"></div>
+      <form id="login-form" novalidate>
         <div class="form-group">
-          <label for="login-email">Email</label>
-          <input id="login-email" type="email" value="admin@suarauinam.ac.id" required />
+          <label for="login-email">Email Kampus / Akun Petugas</label>
+          <input id="login-email" type="email" placeholder="Masukkan alamat email" autocomplete="username" required />
         </div>
         <div class="form-group">
           <label for="login-password">Password</label>
-          <input id="login-password" type="password" value="admin123" required />
+          <input id="login-password" type="password" placeholder="Masukkan password" autocomplete="current-password" required />
         </div>
-        <button type="submit" class="btn btn-green" style="width:100%;">Masuk</button>
+        <button type="submit" id="btn-login-submit" class="btn btn-green" style="width:100%;">Masuk</button>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL PRATINJAU BUKTI FOTO -->
+  <div id="image-modal" class="modal-backdrop">
+    <div class="modal-box" style="max-width:680px;">
+      <div class="card-head">
+        <h3 id="image-modal-title">Bukti Foto Laporan</h3>
+        <button type="button" id="btn-close-image" class="btn btn-sm btn-outline">&times;</button>
+      </div>
+      <img id="image-modal-src" alt="Bukti foto kerusakan" style="width:100%; max-height:70vh; object-fit:contain; border-radius:12px; border:1px solid #dfd8c8;" />
     </div>
   </div>
 

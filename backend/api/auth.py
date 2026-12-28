@@ -141,10 +141,20 @@ def require_user(
 
 
 def require_admin(user: User = Depends(require_user)) -> User:
-    """Wajibkan hak akses admin atau teknisi untuk aksi manajerial."""
+    """Wajibkan hak akses khusus admin."""
+    if user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Akses ditolak. Fitur ini khusus Administrator.",
+        )
+    return user
+
+
+def require_staff(user: User = Depends(require_user)) -> User:
+    """Wajibkan hak akses admin atau teknisi untuk tindak lanjut laporan."""
     if user.role not in ("admin", "teknisi"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Akses ditolak. Peran admin atau teknisi diperlukan.",
+            detail="Akses ditolak. Fitur ini khusus Admin atau Teknisi.",
         )
     return user
