@@ -19,11 +19,12 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from ai_evaluator.evaluator import FallbackAIEvaluator, MockAIEvaluator, RuleBasedAIEvaluator
+from api.auth import hash_password
 from audit_log.tracker import LogEntry, MemoryLogTracker, memory_log_tracker
 from business_logic.exceptions import InvalidStatusTransitionError
 from data_access.database import Base, SessionLocal, engine
 from main import app
-from models.models import Building
+from models.models import Building, User
 from retry_fallback.resilience import ResilienceLogger, ResilientAIEvaluationRunner
 from schemas.schemas import GradingSummary
 from solid_principles.solid_demo import (
@@ -47,6 +48,16 @@ def _setup_fresh_db() -> int:
     try:
         b = Building(code="GD-TEST", name="Gedung FST Uji", faculty_zone="Barat", floors=4)
         db.add(b)
+        db.add(
+            User(
+                nim_nip="198501012010",
+                full_name="Administrator Sarpras",
+                email="admin@suarauinam.ac.id",
+                password_hash=hash_password("admin123"),
+                role="admin",
+                faculty="Biro Sarana & Prasarana",
+            )
+        )
         db.commit()
         db.refresh(b)
         return b.id
@@ -147,7 +158,7 @@ def test_ai_evaluator_retry_and_fallback(tmp_path: Path):
     assert {"timestamp", "service_name", "attempt", "status", "error_info", "fallback_activated"} <= set(lines[0].keys())
 
 
-# ---- Materi 4, 5, 6: REST API, DB CRUD, Validasi 422, & Custom Exception ----
+# ---- Materi 4, 5, 6: REST API, RBAC, DB CRUD, Validasi 422, & Custom Exception ----
 def test_api_crud_and_validation():
     building_id = _setup_fresh_db()
     client = TestClient(app)
@@ -156,9 +167,55 @@ def test_api_crud_and_validation():
     h = client.get("/health")
     assert h.status_code == 200 and h.json()["database_connected"] is True
 
-    # Create facility (201)
+    # Tanpa login -> ditolak 401
+    unauth = client.post(
+        "/api/v1/facilities",
+        json={
+            "code": "TST-AC-01",
+            "name": "AC Ruang Uji 101",
+            "category": "AC",
+            "room_number": "R.101",
+            "condition_status": "baik",
+            "building_id": building_id,
+        },
+    )
+    assert unauth.status_code == 401
+
+    # Login otomatis akun kampus mahasiswa (NIM@uin-alauddin.ac.id)
+    mhs_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "60900124068@uin-alauddin.ac.id", "password": "password123"},
+    )
+    assert mhs_login.status_code == 200
+    mhs_headers = {"Authorization": f"Bearer {mhs_login.json()['access_token']}"}
+
+    # Mahasiswa tidak boleh menambah fasilitas -> 403 Forbidden
+    forbidden = client.post(
+        "/api/v1/facilities",
+        headers=mhs_headers,
+        json={
+            "code": "TST-AC-01",
+            "name": "AC Ruang Uji 101",
+            "category": "AC",
+            "room_number": "R.101",
+            "condition_status": "baik",
+            "building_id": building_id,
+        },
+    )
+    assert forbidden.status_code == 403
+
+    # Login sebagai Admin
+    adm_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@suarauinam.ac.id", "password": "admin123"},
+    )
+    assert adm_login.status_code == 200
+    adm_headers = {"Authorization": f"Bearer {adm_login.json()['access_token']}"}
+
+    # Create facility oleh Admin (201)
     f_res = client.post(
         "/api/v1/facilities",
+        headers=adm_headers,
         json={
             "code": "TST-AC-01",
             "name": "AC Ruang Uji 101",
@@ -171,15 +228,16 @@ def test_api_crud_and_validation():
     assert f_res.status_code == 201
     facility_id = f_res.json()["id"]
 
-    # Create report valid (201 + UUID ticket_code)
+    # Create report valid oleh Mahasiswa (201 + UUID ticket_code)
     rep_res = client.post(
         "/api/v1/reports",
+        headers=mhs_headers,
         json={
             "title": "AC Ruang Uji tidak dingin",
             "description": "Ruangan terasa sangat panas saat perkuliahan dimulai sejak pagi hari.",
             "severity": "tinggi",
             "facility_id": facility_id,
-            "reporter_name": "Ahmad Muyassar",
+            "reporter_name": "Mahasiswa UINAM",
             "reporter_nim": "60900124068",
         },
     )
@@ -191,6 +249,7 @@ def test_api_crud_and_validation():
     # Create report invalid -> 422
     bad_res = client.post(
         "/api/v1/reports",
+        headers=mhs_headers,
         json={
             "title": "Hi",
             "description": "Pendek",
@@ -202,35 +261,33 @@ def test_api_crud_and_validation():
     )
     assert bad_res.status_code == 422
 
-    # Valid status transition (baru -> diproses)
-    upd = client.patch(f"/api/v1/reports/{report['id']}", json={"status": "diproses"})
+    # Admin ubah status (baru -> diproses -> selesai -> baru fleksibel)
+    upd = client.patch(f"/api/v1/reports/{report['id']}", headers=adm_headers, json={"status": "diproses"})
     assert upd.status_code == 200 and upd.json()["status"] == "diproses"
 
-    # Update selesai -> fasilitas otomatis kembali baik
-    done = client.patch(f"/api/v1/reports/{report['id']}", json={"status": "selesai"})
+    done = client.patch(f"/api/v1/reports/{report['id']}", headers=adm_headers, json={"status": "selesai"})
     assert done.status_code == 200 and done.json()["status"] == "selesai"
 
-    # Invalid status transition (selesai -> baru) -> 422 domain error
-    invalid_tr = client.patch(f"/api/v1/reports/{report['id']}", json={"status": "baru"})
-    assert invalid_tr.status_code == 422
-    assert invalid_tr.json()["error_code"] == "INVALID_STATUS_TRANSITION"
+    reopen = client.patch(f"/api/v1/reports/{report['id']}", headers=adm_headers, json={"status": "baru"})
+    assert reopen.status_code == 200 and reopen.json()["status"] == "baru"
 
     # Evaluate endpoint with fallback simulation
     ev_fb = client.post(
         f"/api/v1/reports/{report['id']}/evaluate",
+        headers=adm_headers,
         json={"simulate_failure_mode": "always_fail", "provider": "mock"},
     )
     assert ev_fb.status_code == 200
     assert ev_fb.json()["is_fallback"] is True
 
-    # Audit log summary populated
-    audit = client.get("/api/v1/audit-logs")
+    # Audit log summary populated (Admin only)
+    audit = client.get("/api/v1/audit-logs", headers=adm_headers)
     assert audit.status_code == 200
     assert audit.json()["total_requests"] >= 5
 
-    # Delete report & facility
-    assert client.delete(f"/api/v1/reports/{report['id']}").status_code == 204
-    assert client.delete(f"/api/v1/facilities/{facility_id}").status_code == 204
+    # Delete report & facility (Admin only)
+    assert client.delete(f"/api/v1/reports/{report['id']}", headers=adm_headers).status_code == 204
+    assert client.delete(f"/api/v1/facilities/{facility_id}", headers=adm_headers).status_code == 204
 
 
 def test_domain_exception_unit():
