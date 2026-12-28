@@ -1,0 +1,71 @@
+version: "3.9"
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: suara_uinam_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: suara_uinam
+      MYSQL_ROOT_PASSWORD: rootpassword
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/schema_mysql.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-prootpassword"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+    container_name: suara_uinam_backend
+    restart: unless-stopped
+    env_file:
+      - .env.example
+    environment:
+      DB_HOST: mysql
+      DB_USER: root
+      DB_PASSWORD: rootpassword
+      DB_NAME: suara_uinam
+    ports:
+      - "8000:8000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - ./logs:/app/logs
+    command: uvicorn main:app --host 0.0.0.0 --port 8000
+
+  websocket-server:
+    image: node:20-alpine
+    container_name: suara_uinam_ws
+    working_dir: /app
+    volumes:
+      - ./websocket-server:/app
+    ports:
+      - "3001:3001"
+    command: sh -c "npm install && node server.js"
+
+  frontend:
+    image: node:20-alpine
+    container_name: suara_uinam_frontend
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+    environment:
+      FRONTEND_PORT: 3000
+      BACKEND_API_URL: http://backend:8000
+      WS_PUBLIC_URL: ws://localhost:3001
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+      - websocket-server
+    command: sh -c "npm install && node server.js"
+
+volumes:
+  mysql_data:

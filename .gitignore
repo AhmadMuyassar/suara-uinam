@@ -1,0 +1,32 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.coverage
+
+# Environment & Secrets
+.env
+.env.local
+*.secret
+
+# Node.js
+node_modules/
+dist/
+build/
+.next/
+
+# Logs & Local SQLite fallback
+logs/*.jsonl
+logs/*.log
+*.db
+*.sqlite3
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

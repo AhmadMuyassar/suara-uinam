@@ -1,0 +1,12 @@
+{
+  "name": "suara-uinam-websocket",
+  "version": "1.0.0",
+  "description": "WebSocket Real-Time Monitoring Server untuk SUARA UINAM (Materi 9)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

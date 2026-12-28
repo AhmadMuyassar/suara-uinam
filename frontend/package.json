@@ -1,0 +1,13 @@
+{
+  "name": "suara-uinam-frontend",
+  "version": "1.0.0",
+  "description": "Frontend Web SUARA UINAM (SSR /ssr, CSR /csr, & Dashboard Real-Time)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --check server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
