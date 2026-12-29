@@ -460,6 +460,41 @@
     </div>
   </div>
 
+  <!-- MODAL EDIT LAPORAN (MAHASISWA) -->
+  <div id="edit-report-modal" class="modal-backdrop">
+    <div class="modal-box" style="max-width:480px;">
+      <div class="card-head">
+        <h3>Edit Laporan</h3>
+        <button type="button" id="btn-close-edit-rep" class="btn btn-sm btn-outline">&times;</button>
+      </div>
+      <div id="edit-rep-alert" class="alert" style="display:none; margin-bottom:12px;"></div>
+      <form id="edit-report-form" novalidate>
+        <input type="hidden" id="edit-rep-id" />
+        <div class="form-group">
+          <label for="edit-rep-title">Judul Laporan</label>
+          <input id="edit-rep-title" type="text" minlength="5" required />
+        </div>
+        <div class="form-group">
+          <label for="edit-rep-severity">Tingkat Keparahan</label>
+          <select id="edit-rep-severity">
+            <option value="rendah">Rendah</option>
+            <option value="sedang">Sedang</option>
+            <option value="tinggi">Tinggi</option>
+            <option value="darurat">Darurat</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="edit-rep-desc">Deskripsi Kerusakan (min. 15 karakter)</label>
+          <textarea id="edit-rep-desc" minlength="15" required></textarea>
+        </div>
+        <div style="display:flex; gap:8px; justify-content:flex-end;">
+          <button type="button" id="btn-cancel-edit-rep" class="btn btn-sm btn-outline">Batal</button>
+          <button type="submit" id="btn-save-edit-rep" class="btn btn-green btn-sm">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- MODAL PRATINJAU BUKTI FOTO -->
   <div id="image-modal" class="modal-backdrop">
     <div class="modal-box" style="max-width:680px;">

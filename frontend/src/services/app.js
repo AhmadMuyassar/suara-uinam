@@ -439,7 +439,10 @@
              </button>`
           : '<span class="muted-sm" style="color:#8a9891;">Tidak ada</span>';
 
-        let actions = '<span class="muted-sm" style="color:#5a6b62;">Menunggu verifikasi</span>';
+        let actions = `<div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-outline" data-edit-rep="${r.id}">Edit</button>
+          <button type="button" class="btn btn-sm btn-danger" data-del-rep="${r.id}">Hapus</button>
+        </div>`;
         if (isStaff) {
           actions = `<div style="display:flex; flex-direction:column; gap:6px; min-width:190px;">
             <div style="display:flex; gap:6px; align-items:center;">
@@ -520,6 +523,20 @@
       });
     });
 
+    tbody.querySelectorAll("[data-edit-rep]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const rep = rows.find((item) => String(item.id) === btn.dataset.editRep);
+        if (!rep) return;
+        $("edit-rep-id").value = rep.id;
+        $("edit-rep-title").value = rep.title;
+        $("edit-rep-severity").value = rep.severity;
+        $("edit-rep-desc").value = rep.description;
+        const alertEl = $("edit-rep-alert");
+        if (alertEl) alertEl.style.display = "none";
+        $("edit-report-modal")?.classList.add("open");
+      });
+    });
+
     tbody.querySelectorAll("[data-del-rep]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         if (!confirm("Hapus laporan ini secara permanen?")) return;
@@ -533,6 +550,53 @@
       });
     });
   }
+
+  // ============ EDIT REPORT MODAL (MAHASISWA) ============
+  const editRepModal = $("edit-report-modal");
+  function closeEditRepModal() { editRepModal?.classList.remove("open"); }
+  $("btn-close-edit-rep")?.addEventListener("click", closeEditRepModal);
+  $("btn-cancel-edit-rep")?.addEventListener("click", closeEditRepModal);
+  editRepModal?.addEventListener("click", (e) => {
+    if (e.target === editRepModal) closeEditRepModal();
+  });
+
+  $("edit-report-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const id = $("edit-rep-id").value;
+    const title = ($("edit-rep-title")?.value || "").trim();
+    const severity = $("edit-rep-severity")?.value || "sedang";
+    const description = ($("edit-rep-desc")?.value || "").trim();
+    const alertEl = $("edit-rep-alert");
+
+    const showEditErr = (msg) => {
+      if (alertEl) {
+        alertEl.className = "alert alert-error";
+        alertEl.textContent = msg;
+        alertEl.style.display = "block";
+      } else {
+        showToast(msg, "error");
+      }
+    };
+
+    if (title.length < 5) return showEditErr("Judul laporan minimal 5 karakter.");
+    if (description.length < 15) return showEditErr("Deskripsi kerusakan minimal 15 karakter.");
+
+    const saveBtn = $("btn-save-edit-rep");
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = "Menyimpan..."; }
+    try {
+      await apiFetch(`/api/v1/reports/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ title, severity, description }),
+      });
+      closeEditRepModal();
+      showToast("Laporan berhasil diperbarui.", "success");
+      await loadAllData();
+    } catch (err) {
+      showEditErr(err.message);
+    } finally {
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = "Simpan Perubahan"; }
+    }
+  });
 
   // ============ CREATE REPORT (PENGGUNA) ============
   $("report-form")?.addEventListener("submit", async (e) => {

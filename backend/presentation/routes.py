@@ -205,18 +205,56 @@ def update_report(
     report_id: int,
     payload: ReportUpdate,
     db: Session = Depends(get_db),
-    _: User = Depends(require_staff),
+    current_user: User = Depends(require_user),
 ):
-    return map_report(SuaraUinamService(db).update_report(report_id, payload))
+    service = SuaraUinamService(db)
+    existing = service.get_report(report_id)
+    if current_user.role == "mahasiswa":
+        is_owner = (
+            existing.reporter_id == current_user.id
+            or existing.reporter_nim == current_user.nim_nip
+        )
+        if not is_owner:
+            from fastapi import HTTPException
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Anda hanya dapat mengedit laporan milik Anda sendiri.",
+            )
+        if payload.status is not None or payload.technician_notes is not None:
+            from fastapi import HTTPException
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Mahasiswa tidak dapat mengubah status verifikasi atau catatan teknisi.",
+            )
+    return map_report(service.update_report(report_id, payload))
 
 
 @router.delete("/api/v1/reports/{report_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["Laporan"])
 def delete_report(
     report_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(require_admin),
+    current_user: User = Depends(require_user),
 ):
-    SuaraUinamService(db).delete_report(report_id)
+    service = SuaraUinamService(db)
+    existing = service.get_report(report_id)
+    if current_user.role == "mahasiswa":
+        is_owner = (
+            existing.reporter_id == current_user.id
+            or existing.reporter_nim == current_user.nim_nip
+        )
+        if not is_owner:
+            from fastapi import HTTPException
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Anda hanya dapat menghapus laporan milik Anda sendiri.",
+            )
+    elif current_user.role != "admin":
+        from fastapi import HTTPException
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Hanya pemilik laporan atau Administrator yang dapat menghapus laporan.",
+        )
+    service.delete_report(report_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
